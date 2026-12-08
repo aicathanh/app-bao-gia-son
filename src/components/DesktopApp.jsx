@@ -9,7 +9,7 @@ import logoSrc from '../assets/logo.png';
 import { Link } from 'react-router-dom';
 
 const DesktopApp = () => {
-    const defaultItem = { productId: '', size: '5', quantity: 1, note: '', customName: '', customPrice: 0 };
+    const defaultItem = { productId: '', size: '5', quantity: 1, note: '', customName: '', customPrice: 0, customPriceRaw: '' };
     const products = productData.products;
     const [docType, setDocType] = useState('quote');
     const [signerTitle, setSignerTitle] = useState('Đại Diện Kinh Doanh');
@@ -169,6 +169,21 @@ const DesktopApp = () => {
         }));
     };
 
+    // Parse giá nhập tay, hỗ trợ số thập phân (dấu . hoặc ,)
+    const parseCustomPrice = (raw) => {
+        const s = (raw || '').replace(/[^\d.,]/g, '');
+        if (!s) return 0;
+        const lastSep = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+        if (lastSep === -1) return parseFloat(s) || 0;
+        const after = s.slice(lastSep + 1).replace(/[.,]/g, '');
+        const before = s.slice(0, lastSep).replace(/[.,]/g, '');
+        // Dấu phân cách cuối là thập phân chỉ khi theo sau 1-2 chữ số
+        if (after && after.length <= 2) {
+            return parseFloat(`${before || '0'}.${after}`) || 0;
+        }
+        return parseFloat(s.replace(/[.,]/g, '')) || 0;
+    };
+
     const getPrice = (item) => {
         let basePrice = 0;
         if (item.productId) {
@@ -181,7 +196,7 @@ const DesktopApp = () => {
         if (includeVAT) {
             return basePrice; // Giá JSON đã bao gồm VAT 8%
         }
-        return Math.round(basePrice / 1.08); // Trừ VAT để ra giá gốc
+        return Math.round((basePrice / 1.08) * 100) / 100; // Trừ VAT để ra giá gốc
     };
 
     const subtotal = items.reduce((sum, item) => sum + (getPrice(item) * item.quantity), 0);
@@ -528,7 +543,7 @@ const DesktopApp = () => {
                                                 onChange={(e) => {
                                                     const val = e.target.value;
                                                     const p = products.find(x => x.name === val);
-                                                    if (p) updateItem(item.id, { productId: p.id, customName: '' });
+                                                    if (p) updateItem(item.id, { productId: p.id, customName: '', customPrice: 0, customPriceRaw: '' });
                                                     else updateItem(item.id, { productId: '', customName: val });
                                                 }}
                                             />
@@ -553,15 +568,27 @@ const DesktopApp = () => {
                                             <td align="right">
                                                 <div className="clean-input right">
                                                     {item.productId ? formatCurrency(price) : (
-                                                        <input 
-                                                            className="clean-input right" 
-                                                            type="text" 
-                                                            value={item.customPrice ? formatCurrency(getPrice(item)).trim() : ''} 
+                                                        <input
+                                                            className="clean-input right"
+                                                            type="text"
+                                                            inputMode="decimal"
+                                                            placeholder="0"
+                                                            value={item.customPriceRaw || (item.customPrice ? String(Math.round(getPrice(item) * 100) / 100) : '')}
                                                             onChange={(e) => {
-                                                                const val = parseInt(e.target.value.replace(/[^0-9]/g, '')) || 0;
-                                                                const baseVal = includeVAT ? val : Math.round(val * 1.08);
-                                                                updateItem(item.id, 'customPrice', baseVal);
-                                                            }} 
+                                                                const raw = e.target.value;
+                                                                if (!/^[\d.,]*$/.test(raw)) return;
+                                                                const num = parseCustomPrice(raw);
+                                                                const baseVal = includeVAT ? num : num * 1.08;
+                                                                updateItem(item.id, { customPriceRaw: raw, customPrice: baseVal });
+                                                            }}
+                                                            onBlur={() => {
+                                                                if (item.customPrice) {
+                                                                    const displayNum = Math.round(getPrice(item) * 100) / 100;
+                                                                    updateItem(item.id, 'customPriceRaw', String(displayNum));
+                                                                } else {
+                                                                    updateItem(item.id, 'customPriceRaw', '');
+                                                                }
+                                                            }}
                                                             style={{ padding: 0 }}
                                                         />
                                                     )}
