@@ -9,7 +9,7 @@ import logoSrc from '../assets/logo.png';
 import { Link } from 'react-router-dom';
 
 const DesktopApp = () => {
-    const defaultItem = { productId: '', size: '5', quantity: 1, note: '', customName: '', customPrice: 0, customPriceRaw: '' };
+    const defaultItem = { productId: '', size: '5', quantity: 1, note: '', customName: '', customPrice: 0, customPriceRaw: '', unit: 'Thùng' };
     const products = productData.products;
     const [docType, setDocType] = useState('quote');
     const [signerTitle, setSignerTitle] = useState('Đại Diện Kinh Doanh');
@@ -232,7 +232,8 @@ const DesktopApp = () => {
                 }
                 const price = getPrice(item);
                 const total = price * (item.quantity || 1);
-                return `${name}(${item.size}kg-${item.quantity}-${total})`;
+                const unit = item.unit || 'Thùng';
+                return `${name}(${item.size}kg-${item.quantity}${unit}-${total})`;
             }).join(', ');
 
             const orderData = {
@@ -563,7 +564,15 @@ const DesktopApp = () => {
                                                 )}
                                             </div>
                                         </td>
-                                        <td align="center">Thùng</td>
+                                        <td align="center">
+                                            <input
+                                                className="clean-input center"
+                                                type="text"
+                                                value={item.unit || 'Thùng'}
+                                                onChange={(e) => updateItem(item.id, 'unit', e.target.value)}
+                                                style={{ width: '60px', textAlign: 'center' }}
+                                            />
+                                        </td>
                                         {!hidePrices && (
                                             <td align="right">
                                                 <div className="clean-input right">
